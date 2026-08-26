@@ -1,0 +1,29 @@
+[project]
+name = "cicasa-api"
+version = "1.0.0"
+description = "API per la gestione integrata di casa, famiglia, documenti e fiscale"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "C4", "SIM", "RUF"]
+ignore = [
+    "B008",    # Depends() nei default degli argomenti: idioma FastAPI
+    "RUF001",  # caratteri unicode ambigui nei messaggi in italiano
+    "RUF002",
+    "RUF003",
+    "SIM108",  # l'if/else esplicito e' spesso piu' leggibile del ternario
+]
+
+[tool.ruff.lint.per-file-ignores]
+"app/models/*.py" = ["F821"]   # riferimenti stringa risolti da SQLAlchemy
+"tests/*.py" = ["S101"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+filterwarnings = ["ignore::DeprecationWarning"]

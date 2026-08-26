@@ -1,0 +1,123 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  html {
+    /* Evita che iOS ingrandisca il testo ruotando il dispositivo. */
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-ink-50 text-ink-900 antialiased;
+    @apply dark:bg-ink-950 dark:text-ink-100;
+    /* Evita il rimbalzo elastico della pagina in modalita' standalone. */
+    overscroll-behavior-y: none;
+  }
+
+  /* Focus sempre visibile: requisito di accessibilita' WCAG. */
+  :focus-visible {
+    @apply outline-none ring-2 ring-brand-600 ring-offset-2;
+    @apply dark:ring-brand-400 dark:ring-offset-ink-950;
+  }
+
+  /* Rispetta la preferenza di sistema per il movimento ridotto. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  input,
+  select,
+  textarea {
+    /* 16px minimi: sotto questa soglia Safari iOS zooma al focus. */
+    font-size: 16px;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-ink-200 bg-white shadow-card;
+    @apply dark:border-ink-800 dark:bg-ink-900;
+    /* Gli elementi di una griglia hanno `min-width: auto` e rifiutano di
+       scendere sotto la larghezza minima del contenuto: senza questo una
+       card con testo lungo sfonda il contenitore sugli schermi stretti. */
+    @apply min-w-0;
+  }
+
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-ink-700 dark:text-ink-300;
+  }
+
+  .input {
+    @apply min-h-touch w-full rounded-xl border border-ink-300 bg-white px-3 py-2.5;
+    @apply text-ink-900 placeholder:text-ink-400;
+    @apply focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30;
+    @apply disabled:cursor-not-allowed disabled:bg-ink-100 disabled:text-ink-500;
+    @apply dark:border-ink-700 dark:bg-ink-950 dark:text-ink-100 dark:placeholder:text-ink-600;
+    @apply dark:disabled:bg-ink-900;
+  }
+
+  .btn {
+    @apply inline-flex min-h-touch items-center justify-center gap-2 rounded-xl px-4 py-2.5;
+    @apply text-sm font-semibold transition-colors;
+    @apply disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply btn bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800;
+  }
+
+  .btn-secondary {
+    @apply btn border border-ink-300 bg-white text-ink-800 hover:bg-ink-100;
+    @apply dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100 dark:hover:bg-ink-800;
+  }
+
+  .btn-ghost {
+    @apply btn text-ink-700 hover:bg-ink-100 dark:text-ink-300 dark:hover:bg-ink-800;
+  }
+
+  .btn-danger {
+    @apply btn bg-danger-600 text-white hover:bg-danger-700;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium;
+  }
+
+  /* Barra di navigazione inferiore, ancorata sopra la safe area. */
+  .tabbar {
+    @apply fixed inset-x-0 bottom-0 z-40 border-t border-ink-200 bg-white/95 backdrop-blur;
+    @apply dark:border-ink-800 dark:bg-ink-900/95;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .skeleton {
+    @apply animate-pulse rounded-lg bg-ink-200 dark:bg-ink-800;
+  }
+}
+
+/* La barra di scorrimento non deve rubare spazio su desktop. */
+@supports selector(::-webkit-scrollbar) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-ink-300 dark:bg-ink-700;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}

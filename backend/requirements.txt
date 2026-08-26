@@ -1,0 +1,29 @@
+# --- Web framework ---------------------------------------------------------
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+
+# --- Validazione / configurazione ------------------------------------------
+pydantic==2.10.5
+pydantic-settings==2.7.1
+email-validator==2.2.0
+
+# --- Database ---------------------------------------------------------------
+SQLAlchemy==2.0.37
+alembic==1.14.1
+psycopg[binary]==3.2.4
+
+# --- Sicurezza --------------------------------------------------------------
+argon2-cffi==23.1.0
+PyJWT==2.10.1
+cryptography==44.0.0
+pyotp==2.9.0
+webauthn==2.4.0
+
+# --- Anteprime documenti ----------------------------------------------------
+pillow==11.1.0
+pypdfium2==5.13.0
+
+# --- Integrazioni / job -----------------------------------------------------
+httpx==0.28.1
+APScheduler==3.11.0

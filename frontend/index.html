@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="it" class="h-full">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- `viewport-fit=cover` abilita le safe area su iPhone con notch. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5"
+    />
+    <meta name="description" content="Gestione di casa, famiglia, documenti, scadenze e fiscale" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f8f9fa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#16191c" media="(prefers-color-scheme: dark)" />
+
+    <!-- PWA installabile sulla Home di iOS -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="CiCasa" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+
+    <!-- Nessuna telemetria e nessuna richiesta verso l'esterno. -->
+    <meta name="referrer" content="same-origin" />
+    <meta name="robots" content="noindex, nofollow" />
+
+    <title>CiCasa</title>
+  </head>
+  <body class="h-full">
+    <div id="root" class="h-full"></div>
+    <noscript>
+      <div style="padding: 2rem; font-family: system-ui">
+        <h1>JavaScript necessario</h1>
+        <p>CiCasa richiede JavaScript attivo per funzionare.</p>
+      </div>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

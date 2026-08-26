@@ -1,0 +1,203 @@
+# ============================================================================
+#  CiCasa — stack self-hosted (macOS dev  ->  NAS Synology/QNAP)
+#  Nessun percorso assoluto: tutti i bind mount derivano da ${DATA_ROOT}.
+# ============================================================================
+
+x-common-env: &common-env
+  TZ: ${TZ:-Europe/Rome}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  LOG_JSON: ${LOG_JSON:-true}
+
+x-backend-env: &backend-env
+  <<: *common-env
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+  SECRET_KEY: ${SECRET_KEY}
+  MASTER_ENCRYPTION_KEY: ${MASTER_ENCRYPTION_KEY}
+  ENCRYPT_DOCUMENTS_AT_REST: ${ENCRYPT_DOCUMENTS_AT_REST:-true}
+  ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
+  REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-30}
+  COOKIE_SECURE: ${COOKIE_SECURE:-true}
+  APP_BASE_URL: ${APP_BASE_URL:-https://localhost:8443}
+  APP_HOSTNAME: ${APP_HOSTNAME:-localhost}
+  FIRST_ADMIN_EMAIL: ${FIRST_ADMIN_EMAIL}
+  FIRST_ADMIN_PASSWORD: ${FIRST_ADMIN_PASSWORD}
+  FIRST_ADMIN_NAME: ${FIRST_ADMIN_NAME:-Amministratore}
+  SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+  MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
+  REMINDER_JOB_TIME: ${REMINDER_JOB_TIME:-07:30}
+  BACKUP_JOB_TIME: ${BACKUP_JOB_TIME:-03:15}
+  EXPORT_RETENTION_DAYS: ${EXPORT_RETENTION_DAYS:-14}
+  BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+  LOG_RETENTION_DAYS: ${LOG_RETENTION_DAYS:-30}
+  ENABLE_PREVIEWS: ${ENABLE_PREVIEWS:-true}
+  ENABLE_OCR: ${ENABLE_OCR:-false}
+  SMTP_ENABLED: ${SMTP_ENABLED:-false}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_FROM: ${SMTP_FROM:-cicasa@example.com}
+  SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+  TELEGRAM_ENABLED: ${TELEGRAM_ENABLED:-false}
+  TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+  TELEGRAM_DEFAULT_CHAT_ID: ${TELEGRAM_DEFAULT_CHAT_ID:-}
+  HOME_ASSISTANT_ENABLED: ${HOME_ASSISTANT_ENABLED:-false}
+  HOME_ASSISTANT_BASE_URL: ${HOME_ASSISTANT_BASE_URL:-}
+  HOME_ASSISTANT_TOKEN: ${HOME_ASSISTANT_TOKEN:-}
+  POSTGRES_USER: ${POSTGRES_USER}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  POSTGRES_DB: ${POSTGRES_DB}
+  POSTGRES_HOST: db
+
+services:
+  # --------------------------------------------------------------------------
+  db:
+    image: postgres:16-alpine
+    container_name: ${COMPOSE_PROJECT_NAME:-cicasa}-db
+    restart: unless-stopped
+    environment:
+      <<: *common-env
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - ${DATA_ROOT:-./data}/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    # Il DB non e' esposto all'esterno per default: attivare il profilo
+    # `dbadmin` (docker compose --profile dbadmin up) per pubblicare la porta.
+    expose:
+      - "5432"
+
+  # --------------------------------------------------------------------------
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: cicasa/api:latest
+    container_name: ${COMPOSE_PROJECT_NAME:-cicasa}-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *backend-env
+      ROLE: api
+      ENABLE_SCHEDULER: "false"   # lo scheduler gira nel servizio `worker`
+    volumes:
+      - ${DATA_ROOT:-./data}/documents:/data/documents
+      - ${DATA_ROOT:-./data}/previews:/data/previews
+      - ${DATA_ROOT:-./data}/exports:/data/exports
+      - ${DATA_ROOT:-./data}/backups:/data/backups
+      - ${DATA_ROOT:-./data}/logs:/data/logs
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=5).status==200 else 1)"]
+      interval: 20s
+      timeout: 10s
+      retries: 6
+      start_period: 40s
+    expose:
+      - "8000"
+
+  # --------------------------------------------------------------------------
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: cicasa/api:latest
+    container_name: ${COMPOSE_PROJECT_NAME:-cicasa}-worker
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_started
+    environment:
+      <<: *backend-env
+      ROLE: worker
+      ENABLE_SCHEDULER: ${ENABLE_SCHEDULER:-true}
+      RUN_MIGRATIONS: "false"     # le migrazioni le esegue il servizio `api`
+    command: ["python", "-m", "app.workers.scheduler"]
+    volumes:
+      - ${DATA_ROOT:-./data}/documents:/data/documents
+      - ${DATA_ROOT:-./data}/previews:/data/previews
+      - ${DATA_ROOT:-./data}/exports:/data/exports
+      - ${DATA_ROOT:-./data}/backups:/data/backups
+      - ${DATA_ROOT:-./data}/logs:/data/logs
+
+  # --------------------------------------------------------------------------
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_APP_NAME: CiCasa
+    image: cicasa/web:latest
+    container_name: ${COMPOSE_PROJECT_NAME:-cicasa}-web
+    restart: unless-stopped
+    environment:
+      <<: *common-env
+    expose:
+      - "80"
+
+  # --------------------------------------------------------------------------
+  proxy:
+    image: caddy:2-alpine
+    container_name: ${COMPOSE_PROJECT_NAME:-cicasa}-proxy
+    restart: unless-stopped
+    depends_on:
+      - api
+      - web
+    environment:
+      <<: *common-env
+      APP_HOSTNAME: ${APP_HOSTNAME:-localhost}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+      - "${HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${DATA_ROOT:-./data}/caddy/data:/data
+      - ${DATA_ROOT:-./data}/caddy/config:/config
+      - ${DATA_ROOT:-./data}/logs:/var/log/caddy
+
+  # --------------------------------------------------------------------------
+  #  Servizi opzionali — attivare con:  docker compose --profile <nome> up -d
+  # --------------------------------------------------------------------------
+  ocr:
+    image: jbarlow83/ocrmypdf:latest
+    container_name: ${COMPOSE_PROJECT_NAME:-cicasa}-ocr
+    restart: unless-stopped
+    profiles: ["ocr"]
+    entrypoint: ["sleep", "infinity"]
+    volumes:
+      - ${DATA_ROOT:-./data}/documents:/data/documents
+
+  mqtt:
+    image: eclipse-mosquitto:2
+    container_name: ${COMPOSE_PROJECT_NAME:-cicasa}-mqtt
+    restart: unless-stopped
+    profiles: ["smarthome"]
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ${DATA_ROOT:-./data}/mosquitto/data:/mosquitto/data
+      - ${DATA_ROOT:-./data}/logs/mosquitto:/mosquitto/log
+    ports:
+      - "1883:1883"
+
+  adminer:
+    image: adminer:latest
+    container_name: ${COMPOSE_PROJECT_NAME:-cicasa}-adminer
+    restart: unless-stopped
+    profiles: ["dbadmin"]
+    depends_on:
+      - db
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    ports:
+      - "8081:8080"

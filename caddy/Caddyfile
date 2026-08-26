@@ -1,0 +1,75 @@
+# ============================================================================
+#  CiCasa — reverse proxy TLS
+#  - `localhost`      -> certificato interno Caddy (contesto sicuro in dev)
+#  - hostname LAN     -> certificato interno Caddy (installare la root CA sui
+#                        dispositivi, oppure sostituire con `tls` esplicito)
+#  - dominio pubblico -> ACME automatico
+#  HTTPS e' obbligatorio per Service Worker, getUserMedia e WebAuthn.
+# ============================================================================
+
+{
+	admin off
+	# Log di accesso in formato JSON, ruotati da Caddy.
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 10MiB
+			roll_keep 5
+			roll_keep_for 720h
+		}
+		format json
+		level INFO
+	}
+}
+
+{$APP_HOSTNAME:localhost} {
+	encode zstd gzip
+
+	# Emesso da Caddy: locale per `localhost`, interno per hostname LAN,
+	# ACME per domini pubblici raggiungibili.
+	tls internal
+
+	header {
+		# HSTS solo su HTTPS; disattivare se si serve anche in HTTP puro.
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "same-origin"
+		Permissions-Policy "camera=(self), microphone=(), geolocation=(), interest-cohort=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		-Server
+	}
+
+	# --- API ----------------------------------------------------------------
+	handle /api/* {
+		request_body {
+			max_size {$MAX_UPLOAD_MB:50}MB
+		}
+		reverse_proxy api:8000 {
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Real-IP {remote_host}
+			# Upload/export possono richiedere tempo su NAS entry-level.
+			transport http {
+				read_timeout 600s
+				write_timeout 600s
+			}
+		}
+	}
+
+	# --- Documentazione OpenAPI --------------------------------------------
+	handle /docs* {
+		reverse_proxy api:8000
+	}
+	handle /openapi.json {
+		reverse_proxy api:8000
+	}
+
+	# --- PWA ----------------------------------------------------------------
+	handle {
+		reverse_proxy web:80
+	}
+}
+
+# Redirect HTTP -> HTTPS per l'hostname configurato.
+http://{$APP_HOSTNAME:localhost} {
+	redir https://{host}{uri} permanent
+}
