@@ -99,23 +99,23 @@ Servono [Docker Desktop](https://www.docker.com/products/docker-desktop/) o
 git clone <url-del-repository> cicasa
 cd cicasa
 
-# 1. Configurazione
-cp .env.example .env
+# 1. Prepara .env con segreti casuali e le cartelle dati con i permessi giusti
+./scripts/setup.sh
 
-# 2. Generare i segreti (ATTENZIONE: conservare una copia offline
-#    di MASTER_ENCRYPTION_KEY prima di caricare qualsiasi documento)
-printf 'SECRET_KEY=%s\n' "$(openssl rand -hex 32)"
-printf 'MASTER_ENCRYPTION_KEY=%s\n' "$(openssl rand -hex 32)"
-#    → incollare i valori nel file .env, insieme a POSTGRES_PASSWORD
-#      e FIRST_ADMIN_PASSWORD
+# 2. Personalizza le credenziali del primo accesso
+#    .env → FIRST_ADMIN_EMAIL, FIRST_ADMIN_PASSWORD
 
-# 3. Avvio
+# 3. Avvia
 docker compose up -d
 
 # 4. Verifica
-docker compose ps
+docker compose ps          # tutti i servizi "healthy"
 open https://localhost:8443
 ```
+
+> **Prima di caricare qualsiasi documento**, copia il valore di
+> `MASTER_ENCRYPTION_KEY` da `.env` e conservalo offline. Senza quella chiave
+> i documenti cifrati non sono recuperabili in alcun modo.
 
 Al primo avvio Safari o Chrome segnaleranno il certificato come non
 attendibile: è il certificato interno generato da Caddy. Per eliminare

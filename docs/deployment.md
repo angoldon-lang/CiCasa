@@ -6,17 +6,30 @@ Guida operativa per macOS, Synology e QNAP.
 
 ## 1. Prima dell'installazione
 
-### Generare i segreti
+### Preparazione automatica
+
+```bash
+./scripts/setup.sh
+```
+
+Lo script crea `.env` con `SECRET_KEY`, `MASTER_ENCRYPTION_KEY` e
+`POSTGRES_PASSWORD` generati a caso, e prepara le cartelle dati con i
+permessi dell'utente che gira dentro i container (`APP_UID`, predefinito
+1000). È idempotente: rieseguirlo non sovrascrive un `.env` esistente.
+
+Restano da personalizzare a mano `FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PASSWORD`
+e, per l'uso in LAN, `APP_HOSTNAME` e `APP_BASE_URL`.
+
+### Preparazione manuale, se si preferisce
 
 ```bash
 cp .env.example .env
-
 openssl rand -hex 32   # → SECRET_KEY
 openssl rand -hex 32   # → MASTER_ENCRYPTION_KEY
-openssl rand -base64 24 | tr -d '/+=' # → POSTGRES_PASSWORD
+openssl rand -hex 12   # → POSTGRES_PASSWORD
+mkdir -p data/{postgres,documents,previews,exports,backups,logs}
+sudo chown -R 1000:1000 data/{documents,previews,exports,backups,logs}
 ```
-
-Vanno personalizzati anche `FIRST_ADMIN_EMAIL` e `FIRST_ADMIN_PASSWORD`.
 
 > **Conservare `MASTER_ENCRYPTION_KEY` offline prima di caricare qualsiasi
 > documento.** Senza quella chiave i documenti cifrati non sono recuperabili
@@ -111,11 +124,20 @@ Home Assistant), architettura x86_64 o ARM64.
 
 ### Permessi dei bind mount
 
-Se i log mostrano errori di scrittura, DSM sta applicando UID diversi.
-Aggiungere ai servizi `api` e `worker` nel Compose:
+Se i log mostrano errori di scrittura, il NAS sta usando UID diversi da 1000.
+Non serve toccare il Compose: basta indicare l'utente corretto in `.env` e
+rieseguire la preparazione.
 
-```yaml
-    user: "1000:1000"    # sostituire con l'UID reale: `id -u nome-utente`
+```bash
+id -u nome-utente        # → es. 1026
+id -g nome-utente        # → es. 100
+
+# .env
+APP_UID=1026
+APP_GID=100
+
+./scripts/setup.sh       # riassegna i permessi delle cartelle dati
+docker compose up -d
 ```
 
 ### Aggiornamenti
@@ -243,6 +265,7 @@ ogni file: più affidabile, ma pesante su hardware modesto.
 | «Documento non decifrabile» | `MASTER_ENCRYPTION_KEY` diversa | Confrontare l'impronta in *Sistema* |
 | Anteprime assenti | `ENABLE_PREVIEWS=false` o formato non supportato | Job `previews` da *Impostazioni* |
 | Upload rifiutato | Oltre `MAX_UPLOAD_MB` | Alzare il limite (vale anche per Caddy) |
+| «Permission denied» sui documenti | UID dei bind mount diverso da `APP_UID` | Impostare `APP_UID`/`APP_GID` in `.env` e rieseguire `./scripts/setup.sh` |
 | Nessun promemoria | Scheduler fermo | `docker compose logs worker` |
 
 ### Comandi utili

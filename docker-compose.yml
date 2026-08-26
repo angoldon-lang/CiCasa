@@ -89,6 +89,9 @@ services:
       <<: *backend-env
       ROLE: api
       ENABLE_SCHEDULER: "false"   # lo scheduler gira nel servizio `worker`
+    # I bind mount appartengono a questo utente sull'host: senza allineamento
+    # i documenti non sarebbero scrivibili. Vedi ./scripts/setup.sh.
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
     volumes:
       - ${DATA_ROOT:-./data}/documents:/data/documents
       - ${DATA_ROOT:-./data}/previews:/data/previews
@@ -122,6 +125,7 @@ services:
       ROLE: worker
       ENABLE_SCHEDULER: ${ENABLE_SCHEDULER:-true}
       RUN_MIGRATIONS: "false"     # le migrazioni le esegue il servizio `api`
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
     command: ["python", "-m", "app.workers.scheduler"]
     volumes:
       - ${DATA_ROOT:-./data}/documents:/data/documents
